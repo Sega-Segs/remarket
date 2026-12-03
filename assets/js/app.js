@@ -57,6 +57,12 @@
     if (vars) Object.keys(vars).forEach(k => { s = s.split("{" + k + "}").join(vars[k]); });
     return s;
   }
+  // Plural forms: Czech has three (1 inzerát, 2-4 inzeráty, 5+ inzerátů), finding #14
+  function tn(key, n, vars) {
+    const form = new Intl.PluralRules(state.lang === "cs" ? "cs" : "en").select(n);
+    const k = key + "." + form;
+    return t(I[state.lang] && I[state.lang][k] ? k : key, Object.assign({ n }, vars || {}));
+  }
   function applyI18n(root) {
     (root || document).querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
     (root || document).querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
@@ -253,7 +259,7 @@
     if (id.startsWith("u:")) {
       const a = account(id.slice(2));
       if (!a) return null;
-      return { id, name: a.name, short: shortName(a.name), verified: true, since: a.since, rating: 0, ratings: 0, reply: "1h", lang: a.postLang || "en", place: a.place, own: true };
+      return { id, name: a.name, short: shortName(a.name), verified: !!a.verified, since: a.since, rating: 0, ratings: 0, reply: "1h", lang: a.postLang || "en", place: a.place, own: true };
     }
     return D.sellers.find(s => s.id === id) || null;
   }
@@ -401,7 +407,7 @@
       el.appendChild(a);
     }
     wrap.appendChild(el);
-    setTimeout(() => el.remove(), opts && (opts.undo || opts.link) ? 6500 : 3200);
+    setTimeout(() => el.remove(), opts && opts.undo ? 12000 : opts && opts.link ? 8000 : 3200);
   }
   function confirmBox(o) {
     return new Promise(resolve => {
@@ -431,9 +437,28 @@
       list.innerHTML = items.map((p, i) => '<button type="button" role="option" data-i="' + i + '">' + icon("pin", "icon-s") + esc(p[state.lang]) + "</button>").join("");
       list.classList.toggle("open", items.length > 0);
     }
-    function pick(p) { input.value = p[state.lang]; input.dataset.place = p.id; list.classList.remove("open"); onPick && onPick(p.id); }
+    // A typed place that is not in the list must not be dropped silently (heuristic finding #1)
+    const err = document.createElement("span");
+    err.className = "error-msg place-err"; err.setAttribute("role", "alert");
+    err.id = input.id + "-err";
+    (wrap.classList.contains("input-wrap") ? wrap.parentElement : wrap).appendChild(err);
+    input.setAttribute("aria-describedby", ((input.getAttribute("aria-describedby") || "") + " " + err.id).trim());
+    function showErr(on) {
+      err.innerHTML = on ? icon("alert", "icon-s") + esc(t("place.unknown", { place: input.value.trim() })) : "";
+      err.style.display = on ? "flex" : "none";
+      input.setAttribute("aria-invalid", on ? "true" : "false");
+    }
+    // Returns true when the field is empty or holds a known place
+    function check() {
+      if (!input.value.trim() || input.dataset.place) { showErr(false); return true; }
+      const m = placeMatches(input.value);
+      const exact = m.find(p => norm(p.en) === norm(input.value) || norm(p.cs) === norm(input.value));
+      if (exact || m.length === 1) { pick(exact || m[0]); showErr(false); return true; }
+      showErr(true); return false;
+    }
+    function pick(p) { input.value = p[state.lang]; input.dataset.place = p.id; list.classList.remove("open"); showErr(false); onPick && onPick(p.id); }
     input.addEventListener("focus", show);
-    input.addEventListener("input", () => { input.dataset.place = ""; show(); if (!input.value) onPick && onPick(""); });
+    input.addEventListener("input", () => { input.dataset.place = ""; showErr(false); show(); if (!input.value) onPick && onPick(""); });
     input.addEventListener("keydown", e => {
       if (!list.classList.contains("open")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -447,12 +472,9 @@
     list.addEventListener("mousedown", e => { const b = e.target.closest("button"); if (b) { e.preventDefault(); pick(items[+b.dataset.i]); } });
     input.addEventListener("blur", () => setTimeout(() => {
       list.classList.remove("open");
-      if (!input.dataset.place && input.value) {
-        const m = placeMatches(input.value);
-        if (m.length === 1) pick(m[0]);
-      }
+      check();
     }, 120));
-    return { set(id) { input.dataset.place = id || ""; input.value = id ? placeName(id) : ""; } };
+    return { set(id) { input.dataset.place = id || ""; input.value = id ? placeName(id) : ""; showErr(false); }, check };
   }
 
   /* ---------------- Chat ---------------- */
@@ -570,7 +592,7 @@
     const q = param("q") || "";
     h.className = "site-header";
     h.innerHTML = '<div class="container">' +
-      '<a class="logo" href="home.html" aria-label="ReMarket home"><span class="dot"></span>ReMarket</a>' +
+      '<a class="logo" href="home.html" aria-label="' + t("a11y.home") + '"><span class="dot"></span>ReMarket</a>' +
       '<form class="header-search" role="search" action="search.html" autocomplete="off">' + icon("search") +
       '<label class="sr-only" for="hq">' + t("nav.search") + '</label><input id="hq" name="q" type="search" value="' + esc(q) + '" placeholder="' + esc(t("nav.search")) + '"><div class="suggest" id="suggest"></div></form>' +
       '<div class="lang-switch" role="group" aria-label="' + t("nav.langLabel") + '"><button type="button" data-lang="en" aria-pressed="' + (state.lang === "en") + '">EN</button><button type="button" data-lang="cs" aria-pressed="' + (state.lang === "cs") + '">CZ</button></div>' +
@@ -633,7 +655,7 @@
   /* Expose */
   window.RM = {
     D, state, save, t, applyI18n, onRender, setLang, rerender, icon, $, $$, esc, param, fmtNum, fmtPrice, timeAgo, daysOf, dateText, monthName,
-    place, placeName, placeShort, km, placeMatches, norm, cat, catName, subName, suggestSubs, KEYWORDS,
+    tn, place, placeName, placeShort, km, placeMatches, norm, cat, catName, subName, suggestSubs, KEYWORDS,
     account, seller, shortName, initials, me, mySellerId, requireAuth, signIn, signOut,
     allListings, listing, isOwner, title, titleTranslated, updateListing, setStatus, markSold, deleteListing,
     isFav, toggleFav, favButton, refreshFavButtons,

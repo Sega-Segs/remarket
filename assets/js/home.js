@@ -29,7 +29,7 @@
 
       '<div class="container">' +
       '<section class="section"><div class="section-head"><h2>' + t("home.categories") + '</h2></div><div class="cat-grid">' +
-      D.categories.map(c => '<a class="cat-tile" href="search.html?cat=' + c.id + '"><span class="ic">' + icon(c.icon) + "</span><span><strong>" + esc(c[RM.state.lang]) + '</strong><span class="muted">' + (counts[c.id] || 0) + " " + t("home.listings") + "</span></span></a>").join("") +
+      D.categories.map(c => '<a class="cat-tile" href="search.html?cat=' + c.id + '"><span class="ic">' + icon(c.icon) + "</span><span><strong>" + esc(c[RM.state.lang]) + '</strong><span class="muted">' + (counts[c.id] || 0) + " " + RM.tn("home.listings", counts[c.id] || 0) + "</span></span></a>").join("") +
       "</div></section>" +
 
       '<section class="section"><div class="section-head"><h2>' + t(origin ? "home.new" : "home.newAll") + '</h2><span class="spacer"></span><a class="link-btn" href="search.html' + (origin ? "?place=" + origin + "&sort=nearest" : "?sort=newest") + '">' + t("home.seeAll") + '</a></div><div class="tile-grid">' +
@@ -47,6 +47,7 @@
     if (origin) pc.set(origin);
     $(".hero-search").addEventListener("submit", e => {
       e.preventDefault();
+      if (!pc.check()) { placeIn.focus(); return; }
       const p = new URLSearchParams();
       const q = $("#hs-q").value.trim();
       if (q) {

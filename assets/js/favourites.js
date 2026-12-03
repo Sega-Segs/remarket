@@ -40,7 +40,7 @@
       const ss = RM.state.searches;
       body = ss.length ? '<div class="card">' + ss.map(s => {
         const c = searchCount(s);
-        return '<div class="row" style="padding:16px 20px;border-bottom:1px solid var(--line)"><span class="ic" style="color:var(--green)">' + icon("bookmark") + '</span><div style="flex:1"><strong>' + esc(s.label) + '</strong><div class="small muted">' + t("search.results", { n: c.total }) + (c.fresh ? ' · <span class="tag tag-coral">' + t("fav.newMatches", { n: c.fresh }) + "</span>" : "") + "</div></div>" +
+        return '<div class="row" style="padding:16px 20px;border-bottom:1px solid var(--line)"><span class="ic" style="color:var(--green)">' + icon("bookmark") + '</span><div style="flex:1"><strong>' + esc(s.label) + '</strong><div class="small muted">' + RM.tn("search.results", c.total) + (c.fresh ? ' · <span class="tag tag-coral">' + t("fav.newMatches", { n: c.fresh }) + "</span>" : "") + "</div></div>" +
           '<a class="btn btn-dark btn-s" href="search.html?' + esc(s.query) + '" data-open="' + s.id + '">' + t("fav.open") + '</a><button type="button" class="btn btn-ghost btn-s" data-del="' + s.id + '">' + icon("trash", "icon-s") + t("fav.remove") + "</button></div>";
       }).join("") + "</div>"
         : '<div class="card empty"><div class="ic">' + icon("bookmark", "icon-l") + "</div><h2>" + t("fav.emptySearch") + '</h2><p class="muted" style="margin:8px 0 18px">' + t("fav.emptySearchText") + '</p><a class="btn btn-dark" href="search.html">' + t("search.title") + "</a></div>";

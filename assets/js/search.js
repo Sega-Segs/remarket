@@ -20,6 +20,8 @@
     };
   }
   let f = readParams();
+  // On phones the filters open from a button, so the results come first (heuristic finding #2)
+  let filtersOpen = false;
   if (!f.place && RM.originPlace() && !new URLSearchParams(location.search).has("place")) f.place = RM.originPlace();
 
   function toQuery(x) {
@@ -51,14 +53,17 @@
     const origin = f.place || null;
     const subWords = f.sub ? (RM.KEYWORDS[f.sub] || []) : [];
     const qMeansSub = f.q && f.sub && RM.suggestSubs(f.q).some(s => s.sub === f.sub);
+    // If "From" is higher than "To", use them the other way round (finding #16)
+    const swap = f.min !== "" && f.max !== "" && +f.min > +f.max;
+    const lo = swap ? f.max : f.min, hi = swap ? f.min : f.max;
     let list = RM.allListings().filter(l => l.status !== "sold");
     list = list.filter(l => {
       if (f.cat && l.cat !== f.cat) return false;
       if (f.sub && l.sub !== f.sub) return false;
       if (f.q && !qMeansSub && !textMatch(l, f.q)) return false;
       if (origin && f.km && RM.km(origin, l.place) > f.km) return false;
-      if (f.min !== "" && l.price < +f.min) return false;
-      if (f.max !== "" && l.price > +f.max) return false;
+      if (lo !== "" && l.price < +lo) return false;
+      if (hi !== "" && l.price > +hi) return false;
       if (f.cond.length && !f.cond.includes(l.cond)) return false;
       if (f.verified) { const s = RM.seller(l.seller); if (!s || !s.verified) return false; }
       if (!f.reserved && l.status === "reserved") return false;
@@ -101,7 +106,7 @@
     const c = RM.cat(f.cat);
     const kmIdx = f.km ? Math.max(0, KM_STEPS.indexOf(f.km)) : KM_STEPS.length - 1;
     const extra = c && c.extra;
-    return '<aside class="card filters" aria-label="' + t("search.filters") + '"><div class="row" style="margin-bottom:14px"><h2 style="margin:0">' + t("search.filters") + '</h2><span class="spacer"></span><button type="button" class="link-btn small" id="f-clear">' + t("search.clear") + "</button></div>" +
+    return '<aside class="card filters' + (filtersOpen ? " open" : "") + '" id="filters" tabindex="-1" aria-label="' + t("search.filters") + '"><div class="row" style="margin-bottom:14px"><h2 style="margin:0">' + t("search.filters") + '</h2><span class="spacer"></span><button type="button" class="link-btn small" id="f-clear">' + t("search.clear") + "</button></div>" +
       '<div class="filter-group"><label for="f-cat">' + t("search.category") + '</label><select class="select" id="f-cat"><option value="">' + t("search.allCats") + "</option>" +
       D.categories.map(x => '<option value="' + x.id + '"' + (x.id === f.cat ? " selected" : "") + ">" + esc(x[RM.state.lang]) + "</option>").join("") + "</select>" +
       (c ? '<select class="select" id="f-sub" style="margin-top:8px" aria-label="' + t("post.subLabel") + '"><option value="">' + esc(t("search.allSubs", { cat: c[RM.state.lang] })) + "</option>" + c.subs.map(s => '<option value="' + s[0] + '"' + (s[0] === f.sub ? " selected" : "") + ">" + esc(RM.state.lang === "cs" ? s[2] : s[1]) + "</option>").join("") + "</select>" : "") + "</div>" +
@@ -112,7 +117,8 @@
       (extra === "width" ? '<div class="filter-group"><label for="f-width">' + t("search.width") + '</label><div class="input-wrap"><input class="input" id="f-width" inputmode="numeric" style="padding-left:12px" value="' + esc(f.width) + '"><span class="suffix">cm</span></div></div>' : "") +
       (extra === "frame" ? '<div class="filter-group"><span class="label">' + t("search.frame") + '</span><div class="seg">' + ["", ...FRAMES].map(v => '<label><input type="radio" name="f-frame" value="' + v + '"' + (f.frame === v ? " checked" : "") + "><span>" + (v || t("my.all")) + "</span></label>").join("") + "</div></div>" : "") +
       (extra === "csize" ? '<div class="filter-group"><span class="label">' + t("search.csize") + '</span><div class="seg">' + ["", ...CSIZES].map(v => '<label><input type="radio" name="f-csize" value="' + v + '"' + (f.csize === v ? " checked" : "") + "><span>" + (v || t("my.all")) + "</span></label>").join("") + "</div></div>" : "") +
-      '<div class="filter-group"><span class="label">' + t("search.seller") + '</span><label class="check"><input type="checkbox" id="f-verified"' + (f.verified ? " checked" : "") + ">" + icon("shield", "icon-s") + t("search.verifiedOnly") + '</label><label class="check"><input type="checkbox" id="f-reserved"' + (f.reserved ? " checked" : "") + ">" + t("search.showReserved") + "</label></div></aside>";
+      '<div class="filter-group"><span class="label">' + t("search.seller") + '</span><label class="check"><input type="checkbox" id="f-verified"' + (f.verified ? " checked" : "") + ">" + icon("shield", "icon-s") + t("search.verifiedOnly") + '</label><label class="check"><input type="checkbox" id="f-reserved"' + (f.reserved ? " checked" : "") + ">" + t("search.showReserved") + "</label></div>" +
+      '<button type="button" class="btn btn-primary filters-done" id="f-done">' + t("search.showResults") + "</button></aside>";
   }
 
   function headingText() {
@@ -126,12 +132,12 @@
     const list = results();
     const origin = f.place || null;
     $("#r-title").textContent = headingText();
-    $("#r-count").textContent = list.length === 1 ? t("search.result1") : t("search.results", { n: list.length });
+    $("#r-count").textContent = list.length === 1 ? t("search.result1") : RM.tn("search.results", list.length);
     const sortSel = $("#r-sort");
     sortSel.value = f.sort || (origin ? "nearest" : "newest");
     sortSel.querySelector('option[value="nearest"]').disabled = !origin;
     const ch = chips();
-    $("#r-chips").innerHTML = ch.map((c, i) => '<span class="chip">' + esc(c.label) + '<button type="button" data-chip="' + i + '" aria-label="Remove ' + esc(c.label) + '">' + icon("x", "icon-s") + "</button></span>").join("");
+    $("#r-chips").innerHTML = ch.map((c, i) => '<span class="chip">' + esc(c.label) + '<button type="button" data-chip="' + i + '" aria-label="' + t("a11y.remove") + ' ' + esc(c.label) + '">' + icon("x", "icon-s") + "</button></span>").join("");
     $$("[data-chip]").forEach(b => b.addEventListener("click", () => { ch[+b.dataset.chip].clear(); changed(true); }));
     // Category suggestion when the keyword matches a category (UC2)
     const s = f.q && !f.cat ? RM.suggestSubs(f.q)[0] : null;
@@ -153,6 +159,7 @@
   function render() {
     main.innerHTML = '<div class="container"><div class="search-layout">' + filtersHTML() +
       '<section aria-live="polite"><div class="results-head"><div><h1 id="r-title"></h1><span class="muted" id="r-count"></span></div><span class="spacer"></span>' +
+      '<button type="button" class="btn btn-ghost btn-s filters-toggle" id="f-toggle" aria-controls="filters" aria-expanded="' + filtersOpen + '">' + icon("sliders", "icon-s") + t("search.filters") + (chips().length ? " (" + chips().length + ")" : "") + "</button>" +
       '<button type="button" class="btn btn-ghost btn-s" id="r-save">' + icon("bookmark", "icon-s") + t("search.save") + "</button>" +
       '<label class="small muted" for="r-sort">' + t("search.sort") + '</label><select class="select" id="r-sort" style="width:auto;height:36px">' +
       ["nearest", "newest", "cheap", "expensive"].map(k => '<option value="' + k + '">' + t("search.sort." + k) + "</option>").join("") + "</select></div>" +
@@ -174,6 +181,16 @@
     $("#f-verified").addEventListener("change", e => { f.verified = e.target.checked; changed(false); });
     $("#f-reserved").addEventListener("change", e => { f.reserved = e.target.checked; changed(false); });
     $("#f-clear").addEventListener("click", clearAll);
+    const setOpen = open => {
+      filtersOpen = open;
+      $("#filters").classList.toggle("open", open);
+      $("#f-toggle").setAttribute("aria-expanded", open);
+      document.body.classList.toggle("sheet-open", open);
+      (open ? $("#filters") : $("#f-toggle")).focus();
+    };
+    $("#f-toggle").addEventListener("click", () => setOpen(!filtersOpen));
+    $("#f-done").addEventListener("click", () => setOpen(false));
+    $("#filters").addEventListener("keydown", e => { if (e.key === "Escape" && filtersOpen) setOpen(false); });
     $("#r-sort").addEventListener("change", e => { f.sort = e.target.value; changed(false); });
     $("#r-save").addEventListener("click", () => {
       const q = toQuery(f);

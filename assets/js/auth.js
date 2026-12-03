@@ -61,8 +61,8 @@
     if (Object.keys(errors).length) { render(); return; }
     let acc = RM.state.accounts.find(a => a.email.toLowerCase() === email);
     if (up) {
-      if (acc) { errors.email = t("auth.err.email"); errors.form = t("auth.toSignin") + " " + t("auth.toSigninLink"); render(); return; }
-      acc = { id: "u" + Date.now(), name: values.name.trim(), email, password: values.password, phone: values.phone.trim(), place: values.placeId || "", verified: true, since: new Date().toISOString().slice(0, 7), sellerId: null };
+      if (acc) { errors.email = t("auth.err.exists"); errors.form = t("auth.toSignin") + " " + t("auth.toSigninLink"); render(); return; }
+      acc = { id: "u" + Date.now(), name: values.name.trim(), email, password: values.password, phone: values.phone.trim(), place: values.placeId || "", verified: false, since: new Date().toISOString().slice(0, 7), sellerId: null };
       RM.state.accounts.push(acc);
     } else if (!acc || acc.password !== values.password) {
       errors.form = t("auth.err.wrong"); render(); return;

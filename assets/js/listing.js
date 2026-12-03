@@ -4,7 +4,7 @@
   const main = $("#main");
   const id = RM.param("id");
   let photo = 0;
-  let translated = false;
+  let translated = true; // title and description are both shown translated, with "Show original" (finding #8)
   let chatOpen = RM.param("chat") === "1";
 
   function factRows(l, origin) {
@@ -62,20 +62,20 @@
     const more = RM.allListings().filter(x => x.id !== l.id && x.seller === l.seller && x.status !== "sold").slice(0, 4);
 
     main.innerHTML = '<div class="container">' +
-      '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="home.html">ReMarket</a>›<a href="search.html?cat=' + l.cat + '">' + esc(RM.catName(l.cat)) + '</a>›<a href="search.html?cat=' + l.cat + "&sub=" + l.sub + '">' + esc(RM.subName(l.cat, l.sub)) + "</a>›<span>" + esc(RM.title(l)) + "</span></nav>" +
+      '<nav class="breadcrumb" aria-label="' + t("a11y.breadcrumb") + '"><a href="home.html">ReMarket</a>›<a href="search.html?cat=' + l.cat + '">' + esc(RM.catName(l.cat)) + '</a>›<a href="search.html?cat=' + l.cat + "&sub=" + l.sub + '">' + esc(RM.subName(l.cat, l.sub)) + "</a>›<span>" + esc(RM.title(l)) + "</span></nav>" +
       ownerBar(l) + notice +
-      '<div class="detail"><div>' +
+      '<div class="detail"><div class="detail-main">' +
       '<div class="gallery"><div style="position:relative">' + RM.photoHTML(l, "main", photo, t("listing.photo", { n: photo + 1, total })) + (l.status === "sold" ? '<div class="sold-overlay">' + t("status.sold") + "</div>" : "") +
-      (total > 1 ? '<button class="fav-btn" style="position:absolute;left:12px;top:50%;transform:translateY(-50%)" data-photo="prev" aria-label="Previous photo">' + icon("chevL") + '</button><button class="fav-btn" style="position:absolute;right:12px;top:50%;transform:translateY(-50%)" data-photo="next" aria-label="Next photo">' + icon("chevR") + "</button>" : "") +
+      (total > 1 ? '<button class="fav-btn" style="position:absolute;left:12px;top:50%;transform:translateY(-50%)" data-photo="prev" aria-label="' + t("a11y.prev") + '">' + icon("chevL") + '</button><button class="fav-btn" style="position:absolute;right:12px;top:50%;transform:translateY(-50%)" data-photo="next" aria-label="' + t("a11y.next") + '">' + icon("chevR") + "</button>" : "") +
       '</div>' + (total < 2 ? "" : '<div class="thumbs">' + Array.from({ length: Math.min(total, 5) }, (_, i) => '<button type="button" data-thumb="' + i + '" aria-current="' + (i === photo) + '" aria-label="' + t("listing.photo", { n: i + 1, total }) + '">' + RM.photoHTML(l, "", i) + "</button>").join("") + "</div>") + "</div>" +
-      '<div class="card card-pad" style="margin-top:16px"><div class="desc-head"><h2 style="font-size:18px">' + t("listing.description") + '</h2><span class="spacer"></span>' +
+      '<div class="card card-pad desc-card" style="margin-top:16px"><div class="desc-head"><h2 style="font-size:18px">' + t("listing.description") + '</h2><span class="spacer"></span>' +
       (canTranslate ? '<button type="button" class="chip" id="tr-btn" style="cursor:pointer">' + icon("translate", "icon-s") + (translated ? t("listing.showOriginal") : trLabel) + "</button>" : "") + "</div>" +
       '<p id="desc" style="white-space:pre-line">' + esc(descText) + "</p>" +
       (canTranslate && translated ? '<p class="translated-note">' + icon("translate", "icon-s") + t(l.lang === "cs" ? "listing.translatedFrom" : "listing.translatedFromEn") + "</p>" : "") +
       '<p class="translated-note" style="margin-top:14px">' + icon("pin", "icon-s") + t("listing.exactPlace") + "</p></div>" +
       "</div>" +
 
-      '<div class="stack" style="margin-top:0">' +
+      '<div class="stack detail-side" style="margin-top:0">' +
       '<div class="card card-pad"><h1 style="font-size:26px">' + esc(RM.title(l)) + "</h1>" +
       (RM.titleTranslated(l) ? '<p class="translated-note">' + icon("translate", "icon-s") + t("listing.titleTranslated") + ' · <span lang="' + l.lang + '">' + esc(l.title[l.lang]) + "</span></p>" : "") +
       '<div class="price-big">' + RM.fmtPrice(l.price) + "</div>" + (l.negotiable ? '<span class="small muted">' + t("listing.negotiable") + "</span>" : "") +
@@ -105,7 +105,7 @@
       (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => RM.toast(t("listing.copied")), () => RM.toast(url));
     });
     $("#report-btn").addEventListener("click", async () => {
-      const ok = await RM.confirmBox({ title: t("listing.report"), text: t("listing.reported"), confirm: t("listing.report") });
+      const ok = await RM.confirmBox({ title: t("listing.report"), text: t("listing.reportAsk"), confirm: t("listing.reportSend") });
       if (ok) { RM.state.reported.push(l.id); RM.save(); RM.toast(t("listing.reported")); }
     });
     const mb = $("#msg-btn");

@@ -224,7 +224,6 @@
       });
       // keep the seller's own language as the original
       patch.title[editing.lang] = d.title.trim(); patch.desc[editing.lang] = d.desc.trim();
-      if (!d.images.length) delete patch.images;
       RM.updateListing(editId, patch);
       RM.state.flash = t("post.saved");
       RM.save();
